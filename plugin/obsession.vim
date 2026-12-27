@@ -73,12 +73,12 @@ function! s:persist() abort
   endif
   let sessionoptions = &sessionoptions
   if exists('g:this_obsession')
+    let previous_session = v:this_session
     let tmp = g:this_obsession . '.' . getpid() . '.obsession~'
     try
       set sessionoptions-=blank sessionoptions-=options sessionoptions+=tabpages
       exe s:doautocmd_user('ObsessionPre')
       execute 'mksession!' fnameescape(tmp)
-      let v:this_session = g:this_obsession
       let body = readfile(tmp)
       let assign = get(body, 0) ==# 'vim9script' ? '' : 'let '
       call insert(body, assign . 'g:this_session = v:this_session', -3)
@@ -89,12 +89,16 @@ function! s:persist() abort
         endfor
       endif
       call writefile(body, tmp)
-      call rename(tmp, g:this_obsession)
+      if rename(tmp, g:this_obsession) != 0
+        throw 'Could not replace session file ' . g:this_obsession
+      endif
+      let v:this_session = g:this_obsession
       let g:this_session = g:this_obsession
       exe s:doautocmd_user('Obsession')
     catch /^Vim(mksession):E11:/
       return ''
     catch
+      let v:this_session = previous_session
       unlet g:this_obsession
       let &l:readonly = &l:readonly
       return 'echoerr '.string(v:exception)
